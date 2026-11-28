@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egg Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef2ef; --panel:#ffffff; --ink:#14241f; --muted:#5d6d66; --line:#d5ddd8;
+  --yolk:#f4b400; --yolk-ink:#2a1f00; --shell:#1f4d43; --bad:#b3261e; --ok:#1f7a4d;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0e1715; --panel:#16241f; --ink:#e8efec; --muted:#93a59d; --line:#27382f; --shell:#7fd1bd; --bad:#ff8a80; --ok:#7fe0a8; color-scheme: dark; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;line-height:1.45;-webkit-text-size-adjust:100%}
+main{max-width:640px;margin:0 auto;padding:16px 16px 80px}
+h1{font-size:1.1rem;margin:0;font-weight:600}
+header{display:flex;justify-content:space-between;align-items:center;padding:6px 0 14px}
+header button{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font:inherit;font-size:.85rem}
+.stock{background:var(--shell);color:#fff;border-radius:18px;padding:20px 20px 18px}
+@media (prefers-color-scheme: dark){.stock{background:#1d3a32;color:#e8efec}}
+.stock .big{font-size:3.4rem;font-weight:800;letter-spacing:-.03em;line-height:1}
+.stock .sub{opacity:.8;font-size:.9rem;margin-top:4px}
+.stock .row{display:flex;gap:28px;margin-top:16px;flex-wrap:wrap}
+.stock .row b{display:block;font-size:1.25rem}
+.stock .row span{opacity:.75;font-size:.8rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.panel h2{font-size:.95rem;margin:0 0 8px;font-weight:600}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:.92rem;padding:2px 0}
+.kv span:first-child{color:var(--muted)}
+.full{grid-column:1/-1}
+.expr{font-size:.78rem;color:var(--muted);word-break:break-word;margin-top:4px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin-top:6px;scrollbar-width:none}
+nav button{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:.9rem}
+nav button[aria-selected=true]{background:var(--yolk);border-color:var(--yolk);color:var(--yolk-ink);font-weight:600}
+form{display:grid;gap:10px}
+label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+input,select{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 12px;width:100%}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--yolk);outline-offset:1px}
+form .submit{background:var(--yolk);color:var(--yolk-ink);border:0;border-radius:10px;padding:13px;font:inherit;font-weight:600;font-size:1rem}
+.submit:disabled{opacity:.6}
+.hint{font-size:.78rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.92rem;max-width:90%;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+.toast.err{background:var(--bad);color:#fff}
+.log{list-style:none;margin:0;padding:0}
+.log li{padding:9px 0;border-top:1px solid var(--line);font-size:.88rem}
+.log li:first-child{border-top:0}
+.log time{display:block;color:var(--muted);font-size:.75rem}
+#login{max-width:340px;margin:22vh auto 0;padding:0 16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:no-preference){.toast{animation:pop .18s ease-out}@keyframes pop{from{opacity:0;transform:translate(-50%,8px)}}}
+</style>
+</head>
+<body>
+
+<div id="login" hidden>
+  <h1 style="font-size:1.6rem;margin-bottom:12px">Egg Ledger</h1>
+  <form id="loginForm">
+    <label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <button class="submit" type="submit">Open ledger</button>
+  </form>
+</div>
+
+<main id="app" hidden>
+  <header><h1>Egg Ledger</h1><button id="refresh" type="button">Refresh</button></header>
+
+  <section class="stock" aria-label="Stock">
+    <div class="big" id="eggsBig">–</div>
+    <div class="sub" id="eggsSub"></div>
+    <div class="row">
+      <div><b id="company">–</b><span>Company amount</span></div>
+      <div><b id="trays">–</b><span>Trays</span></div>
+      <div><b id="loansTotal">No</b><span>Loans pending</span></div>
+    </div>
+  </section>
+
+  <div class="grid" id="cards"></div>
+
+  <nav role="tablist" id="tabs"></nav>
+  <div class="panel" id="forms"></div>
+
+  <div class="panel" style="margin-top:12px">
+    <h2>Recent entries</h2>
+    <ul class="log" id="log"></ul>
+  </div>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+const TRAY = 30;
+let DATA = null, PEOPLE = [];
+const $ = (s) => document.querySelector(s);
+const money = (n) => (Math.round(n * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
+const fmtEggs = (n) => { const t = Math.floor(n / TRAY), r = n % TRAY; return (t ? t + "t" : "") + (t && r ? "+" : "") + (r || !t ? r : "") + (!t ? " eggs" : r ? " eggs" : ""); };
+const exprEggs = (arr) => arr.reduce((s, tok) => { const m = String(tok).toLowerCase().match(/^([\d.]+)t$/); return s + (m ? m[1] * TRAY : Number(tok) || 0); }, 0);
+
+function toast(msg, err) {
+  const t = $("#toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : ""); t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 3200);
+}
+
+async function api(body) {
+  const r = await fetch("/api", {
+    method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", "x-password": localStorage.getItem("pw") || "" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json();
+  if (r.status === 401) { showLogin(); throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || "Something went wrong");
+  return j;
+}
+
+function showLogin() { $("#login").hidden = false; $("#app").hidden = true; }
+
+function render(j) {
+  DATA = j; PEOPLE = j.people;
+  const s = j.state;
+  $("#eggsBig").textContent = fmtEggs(s.eggs).replace(" eggs", "");
+  $("#eggsSub").textContent = `${s.eggs} eggs in stock`;
+  $("#company").textContent = money(s.company);
+  $("#trays").textContent = s.trays;
+  $("#loansTotal").textContent = j.loans.length ? money(j.loans.reduce((a, l) => a + l.pending, 0)) : "No";
+
+  const per = (obj, f = (v) => v) => PEOPLE.map((p) => `<div class="kv"><span>${p}</span><span>${f(obj[p] ?? 0)}</span></div>`).join("");
+  const delivered = PEOPLE.map((p) => {
+    const arr = s.delivered[p] || [];
+    return `<div class="kv"><span>${p}</span><span>${fmtEggs(exprEggs(arr))}</span></div><div class="expr">${arr.join("+")}</div>`;
+  }).join("");
+  const loans = j.loans.length ? j.loans.map((l) => `<div class="kv"><span>${l.lender}</span><span>${money(l.pending)}</span></div>`).join("") : `<div class="kv"><span>No loans pending</span><span></span></div>`;
+
+  $("#cards").innerHTML = `
+    <div class="panel full"><h2>Eggs delivered</h2>${delivered}</div>
+    <div class="panel"><h2>Bike for delivery</h2>${per(s.bikes)}</div>
+    <div class="panel"><h2>Marketing points</h2>${per(s.marketing)}</div>
+    <div class="panel"><h2>Stock-in trips</h2>${per(s.tripsIn)}</div>
+    <div class="panel"><h2>Investment</h2>${per(s.investment, money)}</div>
+    <div class="panel full"><h2>Loans pending</h2>${loans}</div>`;
+
+  $("#log").innerHTML = j.log.length ? j.log.map((e) => `<li>${describe(e)}<time>${new Date(e.at).toLocaleString()}</time></li>`).join("") : "<li>Nothing yet. Add a delivery to get started.</li>";
+}
+
+function describe(e) {
+  switch (e.type) {
+    case "delivery": return `Delivered ${e.qty} to ${e.customer || "customer"} by ${e.person} (${e.bike} bike). Sold at ${money(e.soldAt)}, profit ${money(e.profit)}.`;
+    case "marketing": return `${e.bike} visited ${e.shops} shop${e.shops > 1 ? "s" : ""}${e.area ? " in " + e.area : ""}.`;
+    case "investment": return `${e.name} invested ${money(e.amount)}.`;
+    case "loan": return `Paid ${money(e.paid)} to ${e.lender}. Pending ${money(e.pending)}.`;
+    case "stockin": return `${e.person} brought in ${e.qty}.`;
+    case "adjust": return `Corrected ${e.field} to ${e.value}.`;
+  }
+  return e.type;
+}
+
+// ---------- forms ----------
+const personSelect = (name, label = "Person") => `<label>${label}<select name="${name}">${PEOPLE.map((p) => `<option>${p}</option>`).join("")}</select></label>`;
+const FORMS = {
+  delivery: { label: "Delivery", html: () => `
+    <label>Customer<input name="customer" required></label>
+    <div class="two"><label>Quantity<input name="qty" placeholder="3t" required autocapitalize="off"></label>
+    <label>Sold at<input name="soldAt" type="number" step="any" inputmode="decimal" required></label></div>
+    <div class="two">${personSelect("person", "Delivery person")}${personSelect("bike", "Bike")}</div>
+    <label>Profit per egg<input name="profitPerEgg" type="number" step="any" inputmode="decimal" value="0.1"></label>
+    <div class="hint">Quantity: 3t = 3 trays (30 eggs each), 45 = 45 eggs, 2t+5 also works. Updates stock, company amount, eggs delivered and bike count.</div>` },
+  marketing: { label: "Marketing", html: () => `
+    ${personSelect("bike", "Bike")}
+    <label>No. of shops<input name="shops" type="number" inputmode="numeric" min="1" required></label>
+    <label>Area<input name="area"></label>` },
+  investment: { label: "Investment", html: () => `
+    ${personSelect("name", "Name")}
+    <label>Amount<input name="amount" type="number" step="any" inputmode="decimal" required></label>
+    <div class="hint">Adds to the person's investment and to company amount.</div>` },
+  loan: { label: "Loan payment", html: () => `
+    <label>Lender name<input name="lender" list="lenders" required></label>
+    <datalist id="lenders">${DATA.loans.map((l) => `<option value="${l.lender}">`).join("")}</datalist>
+    <div class="two"><label>Amount paid<input name="paid" type="number" step="any" inputmode="decimal" required></label>
+    <label>Amount pending<input name="pending" type="number" step="any" inputmode="decimal"></label></div>
+    <div class="hint">Leave pending empty to subtract the payment from what is already owed. Subtracts from company amount.</div>` },
+  stockin: { label: "Stock in", html: () => `
+    ${personSelect("person", "Brought by")}
+    <label>Quantity<input name="qty" placeholder="10t" required autocapitalize="off"></label>
+    <div class="hint">Adds eggs to stock and one stock-in trip.</div>` },
+  adjust: { label: "Correct a value", html: () => {
+    const fields = [["eggs", "Eggs stock (e.g. 7t+3)"], ["trays", "Trays"], ["company", "Company amount"]];
+    ["tripsIn:Stock-in trips", "bikes:Bike for delivery", "marketing:Marketing points", "investment:Investment"].forEach((g) => { const [k, l] = g.split(":"); PEOPLE.forEach((p) => fields.push([`${k}.${p}`, `${l} – ${p}`])); });
+    return `<label>Field<select name="field">${fields.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+    <label>New value<input name="value" required autocapitalize="off"></label>
+    <div class="hint">Overwrites the value. Use it to fix a mistake.</div>`; } },
+};
+const BTN = { delivery: "Save delivery", marketing: "Save marketing trip", investment: "Save investment", loan: "Save loan payment", stockin: "Save stock in", adjust: "Save correction" };
+let current = "delivery";
+
+function renderTabs() {
+  $("#tabs").innerHTML = Object.entries(FORMS).map(([k, f]) => `<button role="tab" data-k="${k}" aria-selected="${k === current}">${f.label}</button>`).join("");
+  $("#forms").innerHTML = `<form id="f">${FORMS[current].html()}<button class="submit" type="submit">${BTN[current]}</button></form>`;
+}
+
+$("#tabs").addEventListener("click", (e) => { const k = e.target.dataset.k; if (k) { current = k; renderTabs(); } });
+$("#forms").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = e.target.querySelector(".submit"); btn.disabled = true;
+  try {
+    const body = Object.fromEntries(new FormData(e.target));
+    const j = await api({ action: current, ...body });
+    render(j); renderTabs(); toast("Saved");
+  } catch (err) { toast(err.message, true); btn.disabled = false; }
+});
+
+$("#loginForm").addEventListener("submit", (e) => { e.preventDefault(); localStorage.setItem("pw", $("#pw").value); start(); });
+$("#refresh").onclick = () => start();
+
+async function start() {
+  try {
+    const j = await api();
+    $("#login").hidden = true; $("#app").hidden = false;
+    render(j); renderTabs();
+  } catch (err) { if ($("#login").hidden) toast(err.message, true); }
+}
+start();
+</script>
+</body>
+</html>
